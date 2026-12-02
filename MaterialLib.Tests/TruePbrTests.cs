@@ -239,16 +239,19 @@ namespace MaterialLib.Tests
         }
 
         [Fact]
-        public void Validate_AcceptsValidSection_AndWarnsOutsidePbrFolder()
+        public void Validate_AcceptsVanillaBaseAndNormal_AndWarnsPbrOnlyOutsidePbrFolder()
         {
             var section = ValidSection();
-            Assert.Empty(TruePbrValidator.Validate(section).Errors);
-            Assert.Empty(TruePbrValidator.Validate(section).Warnings);
-
             section.Textures[0] = "shared\\vanilla_d.dds";
+            section.Textures[1] = "shared\\vanilla_n.dds";
             var result = TruePbrValidator.Validate(section);
             Assert.Empty(result.Errors);
-            Assert.Contains(result.Warnings, w => w.Contains("Base Color"));
+            Assert.Empty(result.Warnings);
+
+            section.Textures[4] = "shared\\vanilla_s.dds";
+            result = TruePbrValidator.Validate(section);
+            Assert.Empty(result.Errors);
+            Assert.Single(result.Warnings, w => w.Contains("RMAOS"));
         }
     }
 }

@@ -16,7 +16,8 @@
         public uint Mask => 1u << Bit;
     }
 
-    public sealed record TruePbrTextureSlot(string Name, int Index, string Label, string Tooltip, bool Required = false, string? RequiredByFeature = null);
+    // PbrOnly: vanilla has no such map, so the file must be new and live under pbr\.
+    public sealed record TruePbrTextureSlot(string Name, int Index, string Label, string Tooltip, bool Required = false, string? RequiredByFeature = null, bool PbrOnly = false);
 
     public static class TruePbrSchema
     {
@@ -67,10 +68,10 @@
             new("baseColor", 0, "Base Color", "Flat color without baked lighting. Alpha is opacity.", Required: true),
             new("normal", 1, "Normal", "Normal map (DirectX, green down).", Required: true),
             new("emissive", 2, "Emissive", "Glow color."),
-            new("displacement", 3, "Displacement", "Height map for parallax.", RequiredByFeature: "interlayerParallax"),
-            new("rmaos", 4, "RMAOS", "R roughness, G metalness, B AO, A specular.", Required: true),
-            new("features0", 5, "Features 0", "Subsurface color or coat color."),
-            new("features1", 6, "Features 1", "Coat normal and roughness, or fuzz.", RequiredByFeature: "coatNormal"),
+            new("displacement", 3, "Displacement", "Height map for parallax.", RequiredByFeature: "interlayerParallax", PbrOnly: true),
+            new("rmaos", 4, "RMAOS", "R roughness, G metalness, B AO, A specular.", Required: true, PbrOnly: true),
+            new("features0", 5, "Features 0", "Subsurface color or coat color.", PbrOnly: true),
+            new("features1", 6, "Features 1", "Coat normal and roughness, or fuzz.", RequiredByFeature: "coatNormal", PbrOnly: true),
         ];
 
         public static string Humanize(string name)

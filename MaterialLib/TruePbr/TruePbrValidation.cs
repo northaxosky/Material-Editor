@@ -78,9 +78,9 @@
                     else if (feature != null && section.HasFeature(feature))
                         errors.Add($"{slot.Label} texture is required by {feature.Label}.");
                 }
-                else if (!path.StartsWith(@"pbr\", StringComparison.OrdinalIgnoreCase) && !path.StartsWith("pbr/", StringComparison.OrdinalIgnoreCase))
+                else if (slot.PbrOnly && !path.StartsWith(@"pbr\", StringComparison.OrdinalIgnoreCase) && !path.StartsWith("pbr/", StringComparison.OrdinalIgnoreCase))
                 {
-                    warnings.Add($"{slot.Label} texture is not under pbr\\ and may replace a vanilla texture.");
+                    warnings.Add($"{slot.Label} texture is not under pbr\\; vanilla has no such map.");
                 }
             }
         }
