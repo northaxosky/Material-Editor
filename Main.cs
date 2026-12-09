@@ -1716,7 +1716,11 @@ namespace Material_Editor
                 {
                     material = MaterialJson.Read(file, material.GetType());
                 }
-                catch (Exception) { }
+                catch (FormatException e)
+                {
+                    MessageBox.Show(string.Format("Failed to open file '{0}'!\n\n{1}", fileName, e.Message), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
             }
             // Try binary
             else if (!material.Open(file))
