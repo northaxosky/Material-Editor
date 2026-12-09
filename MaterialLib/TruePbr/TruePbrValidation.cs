@@ -9,11 +9,8 @@
             var errors = new List<string>();
             var warnings = new List<string>();
 
-            if (section.Layout != TruePbrSchema.Layout)
-                errors.Add($"Layout must be {TruePbrSchema.Layout} (is {section.Layout}).");
-
-            if (section.PayloadVersion != TruePbrSchema.PayloadVersion)
-                errors.Add($"Payload version must be {TruePbrSchema.PayloadVersion} (is {section.PayloadVersion}).");
+            if (section.Version != TruePbrSchema.Version)
+                errors.Add($"Version must be {TruePbrSchema.Version} (is {section.Version}).");
 
             ValidateFeatures(section, errors);
             ValidateParameters(section, errors);
@@ -28,10 +25,6 @@
 
         private static void ValidateFeatures(TruePbrSection section, List<string> errors)
         {
-            uint known = TruePbrSchema.Features.Aggregate(0u, (mask, f) => mask | f.Mask);
-            if ((section.FeatureFlags & ~known) != 0)
-                errors.Add("Feature flags use bits above 9.");
-
             var features = TruePbrSchema.Features.ToDictionary(f => f.Name);
             foreach (var feature in TruePbrSchema.Features.Where(section.HasFeature))
             {
@@ -58,8 +51,9 @@
                     var value = section.Parameters[parameter.Index + i];
                     if (!float.IsFinite(value) || value < parameter.Min || value > parameter.Max)
                     {
-                        var upper = float.IsInfinity(parameter.Max) ? "" : $" and at most {parameter.Max}";
-                        errors.Add($"{parameter.ComponentLabel(i)} must be finite, at least {parameter.Min}{upper} (is {value}).");
+                        var lower = float.IsInfinity(parameter.Min) ? "" : $", at least {parameter.Min}";
+                        var upper = float.IsInfinity(parameter.Max) ? "" : $"{(lower.Length == 0 ? "," : " and")} at most {parameter.Max}";
+                        errors.Add($"{parameter.ComponentLabel(i)} must be finite{lower}{upper} (is {value}).");
                     }
                 }
             }

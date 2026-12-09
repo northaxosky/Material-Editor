@@ -1,8 +1,9 @@
 ﻿namespace MaterialLib
 {
-    public sealed record TruePbrParameter(string Name, int Index, int Count, float Default, float Min, float Max, string Tooltip)
+    // Group: the JSON object under "parameters" that holds the key, or "" for none.
+    public sealed record TruePbrParameter(string Name, int Index, int Count, float Default, float Min, float Max, string Tooltip, string Group = "")
     {
-        public string Label => TruePbrSchema.Humanize(Name);
+        public string Label => Group.Length == 0 ? TruePbrSchema.Humanize(Name) : $"{TruePbrSchema.GroupLabel(Group)} {TruePbrSchema.Humanize(Name)}";
 
         public string ComponentLabel(int component)
         {
@@ -21,9 +22,11 @@
 
     public static class TruePbrSchema
     {
-        public const uint Layout = 1;
-        public const uint PayloadVersion = 2;
+        public const uint Version = 2;
+        public const string GlintGroup = "glintParameters";
+        public const string FuzzRoughnessTexture = "fuzzRoughnessTexture";
 
+        // Upstream PBRTextureSetData key names; defaults and ranges of TruePBR 2.0.
         public static IReadOnlyList<TruePbrParameter> Parameters { get; } = BuildParameters(
             Scalar("roughnessScale", 1.0f, 0, float.PositiveInfinity, "Multiplies the roughness from the RMAOS texture."),
             Scalar("specularLevel", 0.04f, 0, 1, "Non-metal reflectance. Multiplies the RMAOS alpha."),
@@ -36,12 +39,13 @@
             Scalar("coatSpecularLevel", 0.04f, 0, 1, "Reflectance of the coat layer."),
             Color("fuzzColor", "Color of the fuzz sheen."),
             Scalar("fuzzWeight", 0.0f, 0, 1, "Strength of the fuzz sheen."),
-            Scalar("glintScreenSpaceScale", 1.5f, 1, float.PositiveInfinity, "Sparkle size on screen."),
-            Scalar("glintLogMicrofacetDensity", 40.0f, 1, 40, "Sparkle density (log scale)."),
-            Scalar("glintMicrofacetRoughness", 0.015f, 0.005f, 0.3f, "Sparkle sharpness."),
-            Scalar("glintDensityRandomization", 2.0f, 0, 5, "Randomization of the sparkle density."),
+            Scalar("fuzzRoughness", -1.0f, float.NegativeInfinity, float.PositiveInfinity, "Fuzz roughness. Negative uses the base roughness."),
+            Scalar("screenSpaceScale", 1.5f, 1, float.PositiveInfinity, "Sparkle size on screen.", GlintGroup),
+            Scalar("logMicrofacetDensity", 40.0f, 1, 40, "Sparkle density (log scale).", GlintGroup),
+            Scalar("microfacetRoughness", 0.015f, 0.005f, 0.3f, "Sparkle sharpness.", GlintGroup),
+            Scalar("densityRandomization", 2.0f, 0, 5, "Randomization of the sparkle density.", GlintGroup),
             Scalar("subsurfaceBalance", 0.75f, 0, 1, "Foliage and thin surface: front versus back light."),
-            Scalar("thinSurfaceFrontSpecularWeight", 0.5f, 0, 1, "Front specular weight of thin surfaces."),
+            Scalar("thinSurfaceSpecularWeight", 0.5f, 0, 1, "Front specular weight of thin surfaces."),
             Scalar("thinSurfaceBackSpecularWeight", 0.5f, 0, 1, "Back specular weight of thin surfaces."),
             Scalar("thinSurfaceBackRoughnessScale", 1.0f, 0, 3, "Back roughness scale of thin surfaces."));
 
@@ -87,9 +91,14 @@
             return new string(chars.ToArray());
         }
 
-        private static TruePbrParameter Scalar(string name, float value, float min, float max, string tooltip)
+        public static string GroupLabel(string group)
         {
-            return new(name, 0, 1, value, min, max, tooltip);
+            return group == GlintGroup ? "Glint" : Humanize(group);
+        }
+
+        private static TruePbrParameter Scalar(string name, float value, float min, float max, string tooltip, string group = "")
+        {
+            return new(name, 0, 1, value, min, max, tooltip, group);
         }
 
         private static TruePbrParameter Color(string name, string tooltip)

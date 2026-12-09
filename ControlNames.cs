@@ -168,14 +168,7 @@ namespace Material_Editor
         public const string TruePbrEmissiveColorB = "PBR Emissive Color B";
         public const string TruePbrEmissiveScale = "PBR Emissive Scale";
         public const string TruePbrExternalEmittance = "PBR External Emittance";
-        public const string TruePbrThinSurfaceOverride = "PBR Thin Surface Override";
-        public const string TruePbrThinSurfaceBalance = "PBR Thin Surface Balance";
-        public const string TruePbrThinSurfaceFrontSpecular = "PBR Thin Front Specular Weight";
-        public const string TruePbrThinSurfaceBackSpecular = "PBR Thin Back Specular Weight";
-        public const string TruePbrThinSurfaceBackRoughness = "PBR Thin Back Roughness Scale";
-        public const string TruePbrFuzzOverride = "PBR Fuzz Override";
-        public const string TruePbrFuzzRoughness = "PBR Fuzz Roughness";
-        public const string TruePbrFuzzRoughnessFromDisplacement = "PBR Fuzz Roughness From Displacement G";
+        public const string TruePbrFuzzRoughnessTexture = "PBR Fuzz Roughness Texture";
 
         public static string TruePbrTexture(TruePbrTextureSlot slot) => $"PBR {slot.Label} Texture";
         public static string TruePbrFeature(TruePbrFeature feature) => $"PBR {feature.Label}";

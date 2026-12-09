@@ -5,9 +5,6 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.Serialization.Json;
-using System.Text;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace Material_Editor
@@ -156,44 +153,8 @@ namespace Material_Editor
             if (!ConfirmTruePbrSave(material))
                 return false;
 
-            try
-            {
-                using var file = new FileStream(workFilePath, FileMode.Create);
-                if (serializeToJSONToolStripMenuItem.Checked)
-                {
-                    var currentCulture = Thread.CurrentThread.CurrentCulture;
-                    Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-
-                    try
-                    {
-                        using var writer = JsonReaderWriterFactory.CreateJsonWriter(file, Encoding.UTF8, true, true, "  ");
-                        var ser = new DataContractJsonSerializer(material.GetType(), new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
-                        ser.WriteObject(writer, material);
-                        writer.Flush();
-                    }
-                    catch
-                    {
-                        MessageBox.Show(string.Format("Failed to serialize to JSON data for file '{0}'!", workFilePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                    finally
-                    {
-                        Thread.CurrentThread.CurrentCulture = currentCulture;
-                    }
-                }
-                else
-                {
-                    if (!material.Save(file))
-                    {
-                        MessageBox.Show(string.Format("Failed to save file '{0}'!", workFilePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        return false;
-                    }
-                }
-            }
-            catch
-            {
-                MessageBox.Show(string.Format("Failed to save file '{0}'!", workFilePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!WriteMaterial(material, workFilePath))
                 return false;
-            }
 
             currentMaterial = material;
             Text = GetTitleText();
@@ -234,44 +195,8 @@ namespace Material_Editor
                 if (!ConfirmTruePbrSave(material))
                     return false;
 
-                try
-                {
-                    using var file = new FileStream(filePath, FileMode.Create);
-                    if (serializeToJSONToolStripMenuItem.Checked)
-                    {
-                        var currentCulture = Thread.CurrentThread.CurrentCulture;
-                        Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-
-                        try
-                        {
-                            using var writer = JsonReaderWriterFactory.CreateJsonWriter(file, Encoding.UTF8, true, true, "  ");
-                            var ser = new DataContractJsonSerializer(material.GetType(), new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
-                            ser.WriteObject(writer, material);
-                            writer.Flush();
-                        }
-                        catch
-                        {
-                            MessageBox.Show(string.Format("Failed to serialize to JSON data for file '{0}'!", filePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        }
-                        finally
-                        {
-                            Thread.CurrentThread.CurrentCulture = currentCulture;
-                        }
-                    }
-                    else
-                    {
-                        if (!material.Save(file))
-                        {
-                            MessageBox.Show(string.Format("Failed to save file '{0}'!", filePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                            return false;
-                        }
-                    }
-                }
-                catch
-                {
-                    MessageBox.Show(string.Format("Failed to save file '{0}'!", filePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!WriteMaterial(material, filePath))
                     return false;
-                }
 
                 workFilePath = filePath;
 
@@ -284,6 +209,31 @@ namespace Material_Editor
             }
 
             return false;
+        }
+
+        // A TruePBR section exists only in the JSON form.
+        private bool WriteMaterial(BaseMaterialFile material, string filePath)
+        {
+            try
+            {
+                using var file = new FileStream(filePath, FileMode.Create);
+                if (serializeToJSONToolStripMenuItem.Checked || material is BGSM { TruePBR: not null })
+                {
+                    MaterialJson.Write(file, material);
+                }
+                else if (!material.Save(file))
+                {
+                    MessageBox.Show(string.Format("Failed to save file '{0}'!", filePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return false;
+                }
+            }
+            catch
+            {
+                MessageBox.Show(string.Format("Failed to save file '{0}'!", filePath), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+
+            return true;
         }
 
         private void CloseToolStripMenuItem_Click(object sender, EventArgs e)
@@ -671,7 +621,7 @@ namespace Material_Editor
         private string GetTitleText()
         {
             if (currentMaterial != null)
-                return $"{WorkFileName} (Version {TitleVersion})";
+                return $"{WorkFileName} (Version {currentMaterial.Version})";
             else
                 return $"{WorkFileName}";
         }
@@ -1625,9 +1575,6 @@ namespace Material_Editor
                 if (control != null) bgsm.TerrainRotationAngle = Convert.ToSingle(control.GetProperty());
 
                 bgsm.TruePBR = ReadTruePbrSection(file.Version);
-
-                if (currentMaterial is BGSM current)
-                    bgsm.UnknownBlocks.AddRange(current.UnknownBlocks);
             }
             else if (file.GetType() == typeof(BGEM))
             {
@@ -1767,11 +1714,7 @@ namespace Material_Editor
             {
                 try
                 {
-                    var ser = new DataContractJsonSerializer(material.GetType());
-                    if (signature == BGSM.Signature)
-                        material = (BGSM)ser.ReadObject(file);
-                    else if (signature == BGEM.Signature)
-                        material = (BGEM)ser.ReadObject(file);
+                    material = MaterialJson.Read(file, material.GetType());
                 }
                 catch (Exception) { }
             }

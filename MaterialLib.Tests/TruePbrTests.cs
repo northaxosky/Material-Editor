@@ -1,28 +1,19 @@
-﻿using System.Collections;
-using System.Runtime.Serialization.Json;
-using System.Text;
+﻿using System.Text;
 
 namespace MaterialLib.Tests
 {
     public class TruePbrTests
     {
-        private static byte[] Serialize(BaseMaterialFile material)
+        private static string WriteJson(BaseMaterialFile material)
         {
             using var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
-                material.Serialize(writer);
-
-            return stream.ToArray();
+            MaterialJson.Write(stream, material);
+            return Encoding.UTF8.GetString(stream.ToArray());
         }
 
-        private static BGSM Deserialize(byte[] bytes)
+        private static BGSM ReadJson(string json, ICollection<string>? unknownKeys = null)
         {
-            using var reader = new BinaryReader(new MemoryStream(bytes));
-            var bgsm = new BGSM();
-            bgsm.Deserialize(reader);
-
-            Assert.Equal(reader.BaseStream.Length, reader.BaseStream.Position);
-            return bgsm;
+            return (BGSM)MaterialJson.Read(new MemoryStream(Encoding.UTF8.GetBytes(json)), typeof(BGSM), unknownKeys);
         }
 
         private static TruePbrSection NonDefaultSection()
@@ -47,12 +38,11 @@ namespace MaterialLib.Tests
                     EmissiveScale = 12f,
                     ExternalEmittance = true,
                 },
-                ThinSurfaceOverride = new TruePbrThinSurfaceOverride { SubsurfaceBalance = 0.1f, FrontSpecularWeight = 0.2f, BackSpecularWeight = 0.3f, BackRoughnessScale = 2.5f },
-                FuzzOverride = new TruePbrFuzzOverride { Roughness = 0.35f, RoughnessFromDisplacementGreen = true },
+                FuzzRoughnessTexture = true,
             };
 
             foreach (var slot in TruePbrSchema.Textures)
-                section.Textures[slot.Index] = $"pbr\\test\\{slot.Name}.dds";
+                section.Textures[slot.Index] = $"pbr\\test/{slot.Name}.dds";
 
             foreach (var name in new[] { "twoLayer", "coloredCoat", "interlayerParallax", "coatNormal" })
                 section.SetFeature(TruePbrSchema.Features.First(f => f.Name == name), true);
@@ -63,134 +53,82 @@ namespace MaterialLib.Tests
             return section;
         }
 
-        private static BGSM PbrMaterial()
+        private static string Describe(TruePbrSection section)
         {
-            var bgsm = new BGSM { DiffuseTexture = "vanilla/diffuse.dds", TruePBR = NonDefaultSection() };
-            bgsm.UnknownBlocks.Add(new MaterialBlock("ZZZZ", [1, 2, 3, 4, 5]));
-            return bgsm;
-        }
-
-        private static byte[] SectionBytes(TruePbrSection section)
-        {
-            using var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
-                MaterialBlock.Write(writer, TruePbrSection.BlockTag, section.Write);
-
-            return stream.ToArray();
-        }
-
-        [Fact]
-        public void BinaryRoundTrip_PreservesSectionAndUnknownBlocks()
-        {
-            var original = PbrMaterial();
-            var bytes = Serialize(original);
-
-            var loaded = Deserialize(bytes);
-            Assert.Equal<uint>(2, loaded.Version);
-            Assert.NotNull(loaded.TruePBR);
-            Assert.Equal(SectionBytes(original.TruePBR!), SectionBytes(loaded.TruePBR!));
-            Assert.Equal(original.UnknownBlocks[0].Payload, Assert.Single(loaded.UnknownBlocks).Payload);
-            Assert.Equal(bytes, Serialize(loaded));
-        }
-
-        [Fact]
-        public void Version0_WithSection_ReadsBack()
-        {
-            var material = PbrMaterial();
-            material.Version = 0;
-
-            var loaded = Deserialize(Serialize(material));
-            Assert.Equal(SectionBytes(material.TruePBR!), SectionBytes(loaded.TruePBR!));
-        }
-
-        [Fact]
-        public void Json_WritesBlendOffAsNone()
-        {
-            using var stream = new MemoryStream();
-            new DataContractJsonSerializer(typeof(BGSM)).WriteObject(stream, new BGSM { TruePBR = new TruePbrSection() });
-            var json = Encoding.UTF8.GetString(stream.ToArray());
-
-            Assert.Contains("\"eAlphaBlendMode\":\"None\"", json);
-            Assert.DoesNotContain("\"Unknown\"", json);
-        }
-
-        [Fact]
-        public void Version100_BodyIsPlainVersion2()
-        {
-            var material = PbrMaterial();
-            var v100 = Serialize(material);
-            Assert.Equal(100u, BitConverter.ToUInt32(v100, 4));
-
-            material.TruePBR = null;
-            var v2 = Serialize(material);
-            Assert.Equal(2u, BitConverter.ToUInt32(v2, 4));
-
-            Assert.Equal(v2[8..], v100[8..v2.Length]);
-            Assert.Equal("CSPB", Encoding.ASCII.GetString(v100, v2.Length, 4));
-        }
-
-        [Fact]
-        public void Version100_RejectsMissingOrDuplicateBlocks()
-        {
-            var v2 = Serialize(new BGSM());
-
-            byte[] WithBlocks(params MaterialBlock[] blocks)
+            var c = section.Common;
+            return string.Join("|", new object[]
             {
-                using var stream = new MemoryStream();
-                using (var writer = new BinaryWriter(stream))
-                {
-                    writer.Write(v2[..4]);
-                    writer.Write(100u);
-                    writer.Write(v2[8..]);
-                    foreach (var block in blocks) block.Write(writer);
-                }
-
-                return stream.ToArray();
-            }
-
-            var pbr = new MaterialBlock(TruePbrSection.BlockTag, SectionBytes(NonDefaultSection())[8..]);
-            var fuzz = new MaterialBlock(TruePbrFuzzOverride.BlockTag, new byte[8]);
-
-            Assert.NotNull(Deserialize(WithBlocks(pbr)).TruePBR);
-            Assert.Throws<FormatException>(() => Deserialize(WithBlocks(new MaterialBlock("ZZZZ", [1]))));
-            Assert.Throws<FormatException>(() => Deserialize(WithBlocks(pbr, fuzz, fuzz)));
-        }
-
-        [Fact]
-        public void TruncatedSection_FailsToOpen()
-        {
-            var bytes = Serialize(PbrMaterial());
-            Assert.ThrowsAny<Exception>(() => Deserialize(bytes[..^12]));
+                section.Version, c.TileU, c.TileV, string.Join(",", c.UvOffset), string.Join(",", c.UvScale), c.Alpha, c.AlphaBlendMode,
+                c.AlphaTest, c.AlphaTestRef, c.Refraction, c.RefractionFalloff, c.RefractionPower, c.ModelSpaceNormals, c.Emissive,
+                string.Join(",", c.EmissiveColor), c.EmissiveScale, c.ExternalEmittance, string.Join(",", section.Textures),
+                section.FeatureFlags, string.Join(",", section.Parameters), section.FuzzRoughnessTexture,
+            });
         }
 
         [Fact]
         public void Json_RoundTripsSection()
         {
-            var original = PbrMaterial();
+            var original = new BGSM { DiffuseTexture = "vanilla\\diffuse.dds", TruePBR = NonDefaultSection() };
+            var json = WriteJson(original);
 
-            using var stream = new MemoryStream();
-            using (var writer = JsonReaderWriterFactory.CreateJsonWriter(stream, Encoding.UTF8, false, true, "  "))
-            {
-                var settings = new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true };
-                new DataContractJsonSerializer(typeof(BGSM), settings).WriteObject(writer, original);
-            }
+            Assert.Equal('{', json[0]);
+            Assert.Contains("\"glintParameters\": {", json);
+            Assert.Contains("\"pbr\\\\test/rmaos.dds\"", json);
 
-            var json = Encoding.UTF8.GetString(stream.ToArray());
-            Assert.Contains("\"TruePBR\"", json);
-            Assert.Contains("\"roughnessScale\"", json);
+            var unknown = new List<string>();
+            var loaded = ReadJson(json, unknown);
+            Assert.Empty(unknown);
+            Assert.Equal("vanilla\\diffuse.dds", loaded.DiffuseTexture);
+            Assert.Equal(Describe(original.TruePBR!), Describe(loaded.TruePBR!));
+        }
 
-            stream.Position = 0;
-            var loaded = (BGSM)new DataContractJsonSerializer(typeof(BGSM)).ReadObject(stream)!;
-            Assert.NotNull(loaded.TruePBR);
-            Assert.Equal(SectionBytes(original.TruePBR!), SectionBytes(loaded.TruePBR!));
+        [Fact]
+        public void Json_WritesBlendOffAsNone()
+        {
+            var json = WriteJson(new BGSM { TruePBR = new TruePbrSection() });
+
+            Assert.Contains("\"eAlphaBlendMode\": \"None\"", json);
+            Assert.DoesNotContain("\"Unknown\"", json);
         }
 
         [Fact]
         public void Json_OmitsSectionWhenAbsent()
         {
-            using var stream = new MemoryStream();
-            new DataContractJsonSerializer(typeof(BGSM)).WriteObject(stream, new BGSM());
-            Assert.DoesNotContain("TruePBR", Encoding.UTF8.GetString(stream.ToArray()));
+            Assert.DoesNotContain("TruePBR", WriteJson(new BGSM()));
+        }
+
+        [Fact]
+        public void Json_AbsentKeysTakeTheVanillaValues()
+        {
+            var vanilla = WriteJson(new BGSM { DiffuseTexture = "a_d.dds", NormalTexture = "a_n.dds", GlowTexture = "a_g.dds", Glowmap = true, UScale = 3f });
+            var json = vanilla.TrimEnd().TrimEnd('}') + ", \"truepbr\": { \"textures\": { \"rmaos\": \"pbr\\\\a_rmaos.dds\" }, \"parameters\": { \"glintParameters\": { \"screenSpaceScale\": 2 } } } }";
+
+            var section = ReadJson(json).TruePBR!;
+            Assert.Equal(["a_d.dds", "a_n.dds", "a_g.dds", "", "pbr\\a_rmaos.dds", "", ""], section.Textures);
+            Assert.Equal([3f, 1f], section.Common.UvScale);
+            Assert.Equal(2f, section.Parameters[TruePbrSchema.Parameters.First(p => p.Name == "screenSpaceScale").Index]);
+        }
+
+        public static TheoryData<string, string> MalformedSections => new()
+        {
+            { "\"common\": { \"alpha\": \"1\" }", "TruePBR.common.alpha must be a number." },
+            { "\"parameters\": { \"coatColor\": [1, 1] }", "TruePBR.parameters.coatColor must be an array of 3 numbers." },
+            { "\"features\": []", "TruePBR.features must be an object." },
+        };
+
+        [Theory]
+        [MemberData(nameof(MalformedSections))]
+        public void Json_MalformedSectionFailsToOpen(string body, string error)
+        {
+            var json = WriteJson(new BGSM()).TrimEnd().TrimEnd('}') + ", \"TruePBR\": { " + body + " } }";
+            Assert.Equal(error, Assert.Throws<FormatException>(() => ReadJson(json)).Message);
+        }
+
+        [Fact]
+        public void Json_SyntaxErrorNamesTheLine()
+        {
+            var error = Assert.Throws<FormatException>(() => ReadJson("{\n  \"bTileU\": true\n  \"bTileV\": true\n}"));
+            Assert.StartsWith("JSON syntax error at line 3,", error.Message);
         }
 
         private static TruePbrSection ValidSection()
@@ -221,8 +159,8 @@ namespace MaterialLib.Tests
         {
             { "colored coat without two layer", Feature("coloredCoat"), "Colored Coat needs Two Layer" },
             { "two layer with subsurface", Features("twoLayer", "subsurface"), "Two Layer cannot be combined with Subsurface" },
-            { "flag bit above 9", s => s.FeatureFlags |= 1u << 10, "bits above 9" },
             { "above maximum", Parameter("specularLevel", 1.5f), "Specular Level must be finite" },
+            { "infinite fuzz roughness", Parameter("fuzzRoughness", float.PositiveInfinity), "Fuzz Roughness must be finite (is" },
             { "missing rmaos", s => s.Textures[4] = "", "RMAOS texture is required" },
             { "coat normal without features1", Features("twoLayer", "coatNormal"), "Features 1 texture is required" },
         };

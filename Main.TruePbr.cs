@@ -20,24 +20,10 @@ namespace Material_Editor
             return TruePbrEnabled;
         }
 
-        private bool TruePbrOverrideVisibility(string overrideName)
-        {
-            return TruePbrEnabled && ControlFactory.GetProperty(overrideName, out var property) && Convert.ToBoolean(property);
-        }
-
         private static object GetTruePbrValue(string name)
         {
             ControlFactory.GetProperty(name, out var property);
             return property;
-        }
-
-        private uint TitleVersion
-        {
-            get
-            {
-                bool truePbr = CurrentMaterialType == MaterialType.Material && currentMaterial.Version <= 2 && TruePbrEnabled;
-                return truePbr ? BGSM.TruePbrFileVersion : currentMaterial.Version;
-            }
         }
 
         private void UpdateTruePbrTab()
@@ -49,12 +35,6 @@ namespace Material_Editor
                 tabControl.TabPages.Add(tabPageTruePbr);
             else if (!wanted && present)
                 tabControl.TabPages.Remove(tabPageTruePbr);
-        }
-
-        private void RefreshTruePbr(CustomControl _)
-        {
-            RefreshTruePbrRows(_);
-            Text = GetTitleText();
         }
 
         private void RefreshTruePbrRows(CustomControl _)
@@ -72,7 +52,7 @@ namespace Material_Editor
             var section = bgsm.TruePBR ?? TruePbrSection.FromMaterial(bgsm);
             var common = section.Common;
 
-            ControlFactory.CreateControl(layout, ControlNames.TruePbrEnabled, bgsm.TruePBR != null, null, RefreshTruePbr);
+            ControlFactory.CreateControl(layout, ControlNames.TruePbrEnabled, bgsm.TruePBR != null, null, RefreshTruePbrRows);
 
             ControlFactory.CreateControl(layout, ControlNames.TruePbrTileU, common.TileU, TruePbrVisibility);
             ControlFactory.CreateControl(layout, ControlNames.TruePbrTileV, common.TileV, TruePbrVisibility);
@@ -111,31 +91,16 @@ namespace Material_Editor
                     CreateTruePbrNumber(ControlNames.TruePbrParameter(parameter, i), section.Parameters[parameter.Index + i], parameter.Min, parameter.Max, increment, TruePbrVisibility);
             }
 
-            var thin = section.ThinSurfaceOverride ?? new TruePbrThinSurfaceOverride();
-            ControlFactory.CreateControl(layout, ControlNames.TruePbrThinSurfaceOverride, section.ThinSurfaceOverride != null, TruePbrVisibility, RefreshTruePbrRows);
-
-            bool ThinSurfaceVisibility(CustomControl _) => TruePbrOverrideVisibility(ControlNames.TruePbrThinSurfaceOverride);
-
-            CreateTruePbrNumber(ControlNames.TruePbrThinSurfaceBalance, thin.SubsurfaceBalance, 0, float.PositiveInfinity, 0.01M, ThinSurfaceVisibility);
-            CreateTruePbrNumber(ControlNames.TruePbrThinSurfaceFrontSpecular, thin.FrontSpecularWeight, 0, float.PositiveInfinity, 0.01M, ThinSurfaceVisibility);
-            CreateTruePbrNumber(ControlNames.TruePbrThinSurfaceBackSpecular, thin.BackSpecularWeight, 0, float.PositiveInfinity, 0.01M, ThinSurfaceVisibility);
-            CreateTruePbrNumber(ControlNames.TruePbrThinSurfaceBackRoughness, thin.BackRoughnessScale, 0, float.PositiveInfinity, 0.01M, ThinSurfaceVisibility);
-
-            var fuzz = section.FuzzOverride ?? new TruePbrFuzzOverride();
-            ControlFactory.CreateControl(layout, ControlNames.TruePbrFuzzOverride, section.FuzzOverride != null, TruePbrVisibility, RefreshTruePbrRows);
-
-            bool FuzzVisibility(CustomControl _) => TruePbrOverrideVisibility(ControlNames.TruePbrFuzzOverride);
-
-            ControlFactory.CreateControl(layout, ControlNames.TruePbrFuzzRoughness, fuzz.Roughness, FuzzVisibility);
-            ControlFactory.CreateControl(layout, ControlNames.TruePbrFuzzRoughnessFromDisplacement, fuzz.RoughnessFromDisplacementGreen, FuzzVisibility);
+            ControlFactory.CreateControl(layout, ControlNames.TruePbrFuzzRoughnessTexture, section.FuzzRoughnessTexture, TruePbrVisibility);
         }
 
         private void CreateTruePbrNumber(string name, float value, float min, float max, decimal increment, Func<CustomControl, bool> visibility)
         {
+            decimal lower = float.IsInfinity(min) ? -TruePbrUnboundedMax : (decimal)min;
             decimal upper = float.IsInfinity(max) ? TruePbrUnboundedMax : (decimal)max;
             // A file may hold values the number box cannot represent
-            decimal shown = float.IsFinite(value) ? Math.Clamp((decimal)Math.Clamp(value, min, (float)upper), (decimal)min, upper) : (decimal)min;
-            ControlFactory.CreateDecimalControl(layoutTruePbr, name, shown, (decimal)min, upper, increment, visibility);
+            decimal shown = float.IsFinite(value) ? Math.Clamp((decimal)Math.Clamp(value, (float)lower, (float)upper), lower, upper) : lower;
+            ControlFactory.CreateDecimalControl(layoutTruePbr, name, shown, lower, upper, increment, visibility);
         }
 
         private TruePbrSection ReadTruePbrSection(uint version)
@@ -179,25 +144,7 @@ namespace Material_Editor
                     section.Parameters[parameter.Index + i] = Convert.ToSingle(GetTruePbrValue(ControlNames.TruePbrParameter(parameter, i)));
             }
 
-            if (Convert.ToBoolean(GetTruePbrValue(ControlNames.TruePbrThinSurfaceOverride)))
-            {
-                section.ThinSurfaceOverride = new TruePbrThinSurfaceOverride
-                {
-                    SubsurfaceBalance = Convert.ToSingle(GetTruePbrValue(ControlNames.TruePbrThinSurfaceBalance)),
-                    FrontSpecularWeight = Convert.ToSingle(GetTruePbrValue(ControlNames.TruePbrThinSurfaceFrontSpecular)),
-                    BackSpecularWeight = Convert.ToSingle(GetTruePbrValue(ControlNames.TruePbrThinSurfaceBackSpecular)),
-                    BackRoughnessScale = Convert.ToSingle(GetTruePbrValue(ControlNames.TruePbrThinSurfaceBackRoughness)),
-                };
-            }
-
-            if (Convert.ToBoolean(GetTruePbrValue(ControlNames.TruePbrFuzzOverride)))
-            {
-                section.FuzzOverride = new TruePbrFuzzOverride
-                {
-                    Roughness = Convert.ToSingle(GetTruePbrValue(ControlNames.TruePbrFuzzRoughness)),
-                    RoughnessFromDisplacementGreen = Convert.ToBoolean(GetTruePbrValue(ControlNames.TruePbrFuzzRoughnessFromDisplacement)),
-                };
-            }
+            section.FuzzRoughnessTexture = Convert.ToBoolean(GetTruePbrValue(ControlNames.TruePbrFuzzRoughnessTexture));
 
             return section;
         }
@@ -232,7 +179,7 @@ namespace Material_Editor
 
         private void CreateTruePbrTooltips()
         {
-            ControlFactory.SetTooltip(ControlNames.TruePbrEnabled, toolTip, "Store a TruePBR material (version 100) next to the vanilla one.");
+            ControlFactory.SetTooltip(ControlNames.TruePbrEnabled, toolTip, "Store a TruePBR material next to the vanilla one. Saved as a JSON material.");
             ControlFactory.SetTooltip(ControlNames.TruePbrTileU, toolTip, "Tile the U texture coordinate of the PBR textures.");
             ControlFactory.SetTooltip(ControlNames.TruePbrTileV, toolTip, "Tile the V texture coordinate of the PBR textures.");
             ControlFactory.SetTooltip(ControlNames.TruePbrOffsetU, toolTip, "Offset the U texture coordinate.");
@@ -266,14 +213,7 @@ namespace Material_Editor
                     ControlFactory.SetTooltip(ControlNames.TruePbrParameter(parameter, i), toolTip, parameter.Tooltip);
             }
 
-            ControlFactory.SetTooltip(ControlNames.TruePbrThinSurfaceOverride, toolTip, "Override the thin surface values for this material.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrThinSurfaceBalance, toolTip, "Front versus back light balance.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrThinSurfaceFrontSpecular, toolTip, "Front specular weight.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrThinSurfaceBackSpecular, toolTip, "Back specular weight.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrThinSurfaceBackRoughness, toolTip, "Back roughness scale.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrFuzzOverride, toolTip, "Override the fuzz values for this material.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrFuzzRoughness, toolTip, "Fuzz roughness. Negative uses the base roughness.");
-            ControlFactory.SetTooltip(ControlNames.TruePbrFuzzRoughnessFromDisplacement, toolTip, "Take the fuzz roughness from the green channel of the displacement texture.");
+            ControlFactory.SetTooltip(ControlNames.TruePbrFuzzRoughnessTexture, toolTip, "Take the fuzz roughness from the green channel of the displacement texture.");
         }
     }
 }
