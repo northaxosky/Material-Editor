@@ -39,10 +39,7 @@ namespace MaterialLib
         }
         #endregion
 
-        public BGEM()
-            : base(Signature)
-        {
-        }
+        protected override uint FileSignature => Signature;
 
         #region Properties
         [DataMember(Name = "sBaseTexture")]

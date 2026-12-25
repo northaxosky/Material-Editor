@@ -6,7 +6,8 @@ namespace MaterialLib
     [DataContract]
     public abstract class BaseMaterialFile
     {
-        private readonly uint _Signature;
+        // A property, because JSON reading skips the constructors.
+        protected abstract uint FileSignature { get; }
 
         #region Fields
         protected virtual void SetDefaults()
@@ -25,9 +26,8 @@ namespace MaterialLib
         }
         #endregion
 
-        protected BaseMaterialFile(uint signature)
+        protected BaseMaterialFile()
         {
-            _Signature = signature;
             SetDefaults();
         }
 
@@ -185,7 +185,7 @@ namespace MaterialLib
         public virtual void Deserialize(BinaryReader input)
         {
             var magic = input.ReadUInt32();
-            if (magic != _Signature)
+            if (magic != FileSignature)
             {
                 throw new FormatException();
             }
@@ -241,7 +241,7 @@ namespace MaterialLib
 
         public virtual void Serialize(BinaryWriter output)
         {
-            output.Write(_Signature);
+            output.Write(FileSignature);
             output.Write(Version);
 
             uint tileFlags = 0;
