@@ -31,13 +31,13 @@
             Scalar("roughnessScale", 1.0f, 0, float.PositiveInfinity, "Multiplies the roughness from the RMAOS texture."),
             Scalar("specularLevel", 0.04f, 0, 1, "Non-metal reflectance. Multiplies the RMAOS alpha."),
             Scalar("displacementScale", 1.0f, 0, float.PositiveInfinity, "Parallax depth."),
-            Color("subsurfaceColor", "Color of the light passing under the surface."),
+            Color("subsurfaceColor", 0.0f, "Color of the light passing under the surface."),
             Scalar("subsurfaceOpacity", 0.0f, 0, 1, "0 = no subsurface, 1 = full."),
-            Color("coatColor", "Tint of the coat."),
+            Color("coatColor", 1.0f, "Tint of the coat."),
             Scalar("coatStrength", 1.0f, 0, 1, "Strength of the coat layer."),
             Scalar("coatRoughness", 1.0f, 0, 1, "Roughness of the coat layer."),
             Scalar("coatSpecularLevel", 0.04f, 0, 1, "Reflectance of the coat layer."),
-            Color("fuzzColor", "Color of the fuzz sheen."),
+            Color("fuzzColor", 0.0f, "Color of the fuzz sheen."),
             Scalar("fuzzWeight", 0.0f, 0, 1, "Strength of the fuzz sheen."),
             Scalar("fuzzRoughness", -1.0f, float.NegativeInfinity, float.PositiveInfinity, "Fuzz roughness. Negative uses the base roughness."),
             Scalar("screenSpaceScale", 1.5f, 1, float.PositiveInfinity, "Sparkle size on screen.", GlintGroup),
@@ -101,9 +101,9 @@
             return new(name, 0, 1, value, min, max, tooltip, group);
         }
 
-        private static TruePbrParameter Color(string name, string tooltip)
+        private static TruePbrParameter Color(string name, float @default, string tooltip)
         {
-            return new(name, 0, 3, 1.0f, 0, float.PositiveInfinity, tooltip);
+            return new(name, 0, 3, @default, 0, float.PositiveInfinity, tooltip);
         }
 
         private static List<TruePbrParameter> BuildParameters(params TruePbrParameter[] parameters)
