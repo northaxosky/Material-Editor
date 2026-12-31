@@ -59,6 +59,7 @@
             section.Textures[1] = material.NormalTexture ?? "";
             // The game binds the glow texture only for glow-mapped materials.
             section.Textures[2] = material.Glowmap ? material.GlowTexture ?? "" : "";
+            section.Textures[7] = material.GrayscaleToPaletteColor ? material.GreyscaleTexture ?? "" : "";
             return section;
         }
     }

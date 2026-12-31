@@ -76,6 +76,7 @@
             new("rmaos", 4, "RMAOS", "R roughness, G metalness, B AO, A specular.", Required: true, PbrOnly: true),
             new("features0", 5, "Features 0", "Subsurface color or coat color.", PbrOnly: true),
             new("features1", 6, "Features 1", "Coat normal and roughness, or fuzz.", RequiredByFeature: "coatNormal", PbrOnly: true),
+            new("palette", 7, "Palette", "Gradient that colors a gray base color. The vanilla palette scale picks the row."),
         ];
 
         public static string Humanize(string name)

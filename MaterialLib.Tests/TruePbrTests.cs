@@ -100,11 +100,11 @@ namespace MaterialLib.Tests
         [Fact]
         public void Json_AbsentKeysTakeTheVanillaValues()
         {
-            var vanilla = WriteJson(new BGSM { DiffuseTexture = "a_d.dds", NormalTexture = "a_n.dds", GlowTexture = "a_g.dds", Glowmap = true, UScale = 3f });
+            var vanilla = WriteJson(new BGSM { DiffuseTexture = "a_d.dds", NormalTexture = "a_n.dds", GlowTexture = "a_g.dds", Glowmap = true, GreyscaleTexture = "a_grad.dds", GrayscaleToPaletteColor = true, UScale = 3f });
             var json = vanilla.TrimEnd().TrimEnd('}') + ", \"truepbr\": { \"textures\": { \"rmaos\": \"pbr\\\\a_rmaos.dds\" }, \"parameters\": { \"glintParameters\": { \"screenSpaceScale\": 2 } } } }";
 
             var section = ReadJson(json).TruePBR!;
-            Assert.Equal(["a_d.dds", "a_n.dds", "a_g.dds", "", "pbr\\a_rmaos.dds", "", ""], section.Textures);
+            Assert.Equal(["a_d.dds", "a_n.dds", "a_g.dds", "", "pbr\\a_rmaos.dds", "", "", "a_grad.dds"], section.Textures);
             Assert.Equal([3f, 1f], section.Common.UvScale);
             Assert.Equal(2f, section.Parameters[TruePbrSchema.Parameters.First(p => p.Name == "screenSpaceScale").Index]);
         }

@@ -102,7 +102,11 @@ namespace MaterialLib
                         }
                         break;
                     case "textures":
-                        foreach (var (key, child) in Object(value, path))
+                        var textures = Object(value, path).ToList();
+                        // The vanilla palette colors the vanilla base color alone.
+                        if (textures.Any(t => t.Key == "baseColor"))
+                            section.Textures[7] = "";
+                        foreach (var (key, child) in textures)
                         {
                             var slot = TruePbrSchema.Textures.FirstOrDefault(s => s.Name == key);
                             if (slot == null)
